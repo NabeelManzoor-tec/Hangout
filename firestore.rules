@@ -1,0 +1,368 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security & Schema Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStringList(listVal, maxItems, maxItemLen) {
+      return listVal is list &&
+             listVal.size() <= maxItems &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= maxItemLen));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.city is string && data.city.size() <= 60 &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             isValidStringList(data.passions, 20, 40) &&
+             data.onboardingDone is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserEventRef(data) {
+      return data.eventId is string && isValidId(data.eventId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserGroupRef(data) {
+      return data.groupId is string && isValidId(data.groupId) &&
+             data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidEvent(data) {
+      return data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 60 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.description is string && data.description.size() <= 600 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.timeBucket in ['upcoming', 'today', 'tomorrow', 'weekend'] &&
+             data.dateTimeLabel is string && data.dateTimeLabel.size() >= 2 && data.dateTimeLabel.size() <= 80 &&
+             (!('scheduledAtMillis' in data) || (data.scheduledAtMillis is int && data.scheduledAtMillis >= 0)) &&
+             data.venueName is string && data.venueName.size() >= 2 && data.venueName.size() <= 80 &&
+             data.mapX is number && data.mapX >= 0.05 && data.mapX <= 0.95 &&
+             data.mapY is number && data.mapY >= 0.05 && data.mapY <= 0.95 &&
+             (!('latitude' in data) || (data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0)) &&
+             (!('longitude' in data) || (data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0)) &&
+             data.groupId is string && data.groupId.size() <= 128 &&
+             data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80 &&
+             data.rating is number && data.rating >= 0.0 && data.rating <= 5.0 &&
+             data.attendeeCount is int && data.attendeeCount >= 0 && data.attendeeCount <= 100000 &&
+             data.coverKey is string && data.coverKey.size() >= 1 && data.coverKey.size() <= 40 &&
+             (!('coverUri' in data) || (data.coverUri is string && data.coverUri.size() <= 500)) &&
+             data.visibility == 'public' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEventAttendee(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.avatarInitials is string && data.avatarInitials.size() >= 1 && data.avatarInitials.size() <= 4 &&
+             data.visibility == 'public' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidGroup(data) {
+      return data.ownerUid is string && data.ownerUid.size() <= 128 &&
+             (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 60)) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 60 &&
+             data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 1000000 &&
+             data.coverKey is string && data.coverKey.size() >= 1 && data.coverKey.size() <= 40 &&
+             (!('nextSessionLabel' in data) || (data.nextSessionLabel is string && data.nextSessionLabel.size() <= 80)) &&
+             (!('nextSessionAtMillis' in data) || (data.nextSessionAtMillis is int && data.nextSessionAtMillis >= 0)) &&
+             data.visibility == 'public' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGroupMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.avatarInitials is string && data.avatarInitials.size() >= 1 && data.avatarInitials.size() <= 4 &&
+             data.visibility == 'public' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidConversation(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.groupChat is bool &&
+             data.creatorUid is string && data.creatorUid.size() >= 1 && data.creatorUid.size() <= 128 &&
+             data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 20 &&
+             data.participantUids[0] is string &&
+             data.participantNames is list && data.participantNames.size() >= 1 && data.participantNames.size() <= 20 &&
+             data.lastMessage is string && data.lastMessage.size() <= 300 &&
+             data.lastSenderUid is string && data.lastSenderUid.size() <= 128 &&
+             isValidStringList(data.unreadByUids, 20, 128) &&
+             data.avatarKey is string && data.avatarKey.size() >= 1 && data.avatarKey.size() <= 40 &&
+             (!('eventId' in data) || isValidId(data.eventId)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return data.conversationId is string && isValidId(data.conversationId) &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 20 &&
+             data.participantUids[0] is string &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'city', 'passions', 'onboardingDone', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'city', 'avatarUrl', 'passions', 'onboardingDone', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'city', 'avatarUrl', 'passions', 'onboardingDone', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /rsvps/{eventId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(eventId) &&
+                         incoming().eventId == eventId &&
+                         incoming().keys().hasAll(['eventId', 'title', 'createdAt']) &&
+                         incoming().keys().hasOnly(['eventId', 'title', 'createdAt']) &&
+                         isValidUserEventRef(incoming());
+        allow delete: if isOwner(userId) && isValidId(eventId);
+      }
+
+      match /bookmarks/{eventId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(eventId) &&
+                         incoming().eventId == eventId &&
+                         incoming().keys().hasAll(['eventId', 'title', 'createdAt']) &&
+                         incoming().keys().hasOnly(['eventId', 'title', 'createdAt']) &&
+                         isValidUserEventRef(incoming());
+        allow delete: if isOwner(userId) && isValidId(eventId);
+      }
+
+      match /joinedGroups/{groupId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(groupId) &&
+                         incoming().groupId == groupId &&
+                         incoming().keys().hasAll(['groupId', 'groupName', 'createdAt']) &&
+                         incoming().keys().hasOnly(['groupId', 'groupName', 'createdAt']) &&
+                         isValidUserGroupRef(incoming());
+        allow delete: if isOwner(userId) && isValidId(groupId);
+      }
+    }
+
+    match /events/{eventId} {
+      allow get, list: if isSignedIn() && existing().visibility == 'public';
+
+      allow create: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().keys().hasAll(['hostUid', 'hostName', 'title', 'description', 'category', 'timeBucket', 'dateTimeLabel', 'venueName', 'mapX', 'mapY', 'groupId', 'groupName', 'rating', 'attendeeCount', 'coverKey', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostUid', 'hostName', 'title', 'description', 'category', 'timeBucket', 'dateTimeLabel', 'scheduledAtMillis', 'venueName', 'mapX', 'mapY', 'latitude', 'longitude', 'groupId', 'groupName', 'rating', 'attendeeCount', 'coverKey', 'coverUri', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidEvent(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isValidEvent(incoming()) &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility && (
+                         // Action 1: Host updates event details
+                         (existing().hostUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'timeBucket', 'dateTimeLabel', 'scheduledAtMillis', 'venueName', 'mapX', 'mapY', 'latitude', 'longitude', 'coverKey', 'coverUri', 'updatedAt'])) ||
+                         // Action 2: Signed-in attendee increments or decrements RSVP counter by 1
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['attendeeCount', 'updatedAt']) &&
+                          (incoming().attendeeCount == existing().attendeeCount + 1 ||
+                           (existing().attendeeCount > 0 && incoming().attendeeCount == existing().attendeeCount - 1)))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(eventId) && existing().hostUid == request.auth.uid;
+
+      match /attendees/{userId} {
+        allow get, list: if isSignedIn() && existing().visibility == 'public';
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'displayName', 'avatarInitials', 'visibility', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'avatarInitials', 'visibility', 'createdAt']) &&
+                         isValidEventAttendee(incoming()) &&
+                         exists(/databases/$(database)/documents/events/$(eventId));
+
+        allow delete: if isOwner(userId) && isValidId(userId);
+      }
+    }
+
+    match /groups/{groupId} {
+      allow get, list: if isSignedIn() && existing().visibility == 'public';
+
+      allow create: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerUid', 'name', 'description', 'category', 'city', 'memberCount', 'coverKey', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'ownerName', 'name', 'description', 'category', 'city', 'memberCount', 'coverKey', 'nextSessionLabel', 'nextSessionAtMillis', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidGroup(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       isValidGroup(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility && (
+                         // Action 1: Organizer edits or reschedules group metadata
+                         (existing().ownerUid == request.auth.uid &&
+                          incoming().ownerUid == existing().ownerUid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'city', 'coverKey', 'nextSessionLabel', 'nextSessionAtMillis', 'updatedAt'])) ||
+                         // Action 2: Organizer passes ownership to another user
+                         (existing().ownerUid == request.auth.uid &&
+                          incoming().ownerUid is string &&
+                          incoming().ownerUid.size() >= 1 &&
+                          incoming().ownerUid != request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'ownerName', 'updatedAt'])) ||
+                         // Action 3: Organizer steps down / leaves without an organizer
+                         (existing().ownerUid == request.auth.uid &&
+                          incoming().ownerUid == '' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'ownerName', 'memberCount', 'updatedAt']) &&
+                          (incoming().memberCount == existing().memberCount ||
+                           (existing().memberCount > 0 && incoming().memberCount == existing().memberCount - 1))) ||
+                         // Action 4: Signed-in user claims an ownerless group as organizer
+                         (existing().ownerUid == '' &&
+                          incoming().ownerUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'ownerName', 'memberCount', 'updatedAt']) &&
+                          (incoming().memberCount == existing().memberCount ||
+                           incoming().memberCount == existing().memberCount + 1)) ||
+                         // Action 5: Signed-in member joins or leaves (+1 / -1)
+                         (incoming().ownerUid == existing().ownerUid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt']) &&
+                          (incoming().memberCount == existing().memberCount + 1 ||
+                           (existing().memberCount > 0 && incoming().memberCount == existing().memberCount - 1)))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(groupId) && existing().ownerUid == request.auth.uid;
+
+      match /members/{userId} {
+        allow get, list: if isSignedIn() && existing().visibility == 'public';
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'displayName', 'avatarInitials', 'visibility', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'avatarInitials', 'visibility', 'createdAt']) &&
+                         isValidGroupMember(incoming()) &&
+                         exists(/databases/$(database)/documents/groups/$(groupId));
+
+        allow delete: if isOwner(userId) && isValidId(userId);
+      }
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && (
+                    resource == null ||
+                    request.auth.uid in existing().participantUids ||
+                    ('eventId' in existing() &&
+                     existing().eventId is string &&
+                     exists(/databases/$(database)/documents/events/$(existing().eventId)/attendees/$(request.auth.uid)))
+                  );
+
+      allow list: if isSignedIn() && request.auth.uid in existing().participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       incoming().creatorUid == request.auth.uid &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().keys().hasAll(['title', 'groupChat', 'creatorUid', 'participantUids', 'participantNames', 'lastMessage', 'lastSenderUid', 'unreadByUids', 'avatarKey', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'groupChat', 'eventId', 'creatorUid', 'participantUids', 'participantNames', 'lastMessage', 'lastSenderUid', 'unreadByUids', 'avatarKey', 'createdAt', 'updatedAt']) &&
+                       (!('eventId' in incoming()) ||
+                        exists(/databases/$(database)/documents/events/$(incoming().eventId)/attendees/$(request.auth.uid))) &&
+                       isValidConversation(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       incoming().creatorUid == existing().creatorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().groupChat == existing().groupChat &&
+                       (!('eventId' in existing()) || incoming().eventId == existing().eventId) &&
+                       (
+                         (request.auth.uid in existing().participantUids &&
+                          incoming().participantUids == existing().participantUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderUid', 'unreadByUids', 'updatedAt'])) ||
+                         ('eventId' in existing() &&
+                          existing().eventId is string &&
+                          exists(/databases/$(database)/documents/events/$(existing().eventId)/attendees/$(request.auth.uid)) &&
+                          !(request.auth.uid in existing().participantUids) &&
+                          request.auth.uid in incoming().participantUids &&
+                          incoming().participantUids.hasAll(existing().participantUids) &&
+                          incoming().participantUids.size() == existing().participantUids.size() + 1 &&
+                          incoming().participantNames.size() == existing().participantNames.size() + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'participantNames', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(conversationId) && existing().creatorUid == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && request.auth.uid in existing().participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(messageId) &&
+                         incoming().senderUid == request.auth.uid &&
+                         incoming().conversationId == conversationId &&
+                         request.auth.uid in incoming().participantUids &&
+                         incoming().keys().hasAll(['conversationId', 'senderUid', 'senderName', 'text', 'participantUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['conversationId', 'senderUid', 'senderName', 'text', 'participantUids', 'createdAt']) &&
+                         isValidMessage(incoming()) &&
+                         exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids;
+      }
+    }
+  }
+}

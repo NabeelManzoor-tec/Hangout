@@ -1,0 +1,6 @@
+{
+  "name": "Hangout",
+  "description": "Discover local social events, join interest groups, and stay in touch with friends in real life.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

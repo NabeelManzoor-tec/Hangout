@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, city, and selected passions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "city": { "type": "string", "description": "User home city." },
+        "avatarUrl": { "type": "string", "description": "Optional Google profile photo URL." },
+        "passions": { "type": "array", "description": "Bounded list of selected passion tags." },
+        "onboardingDone": { "type": "boolean", "description": "Whether the user completed passions onboarding." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "city", "passions", "onboardingDone", "createdAt", "updatedAt"]
+    },
+    "UserEventRef": {
+      "title": "UserEventRef",
+      "description": "Per-user RSVP or bookmark reference to an event.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "description": "Referenced event document ID." },
+        "title": { "type": "string", "description": "Event title snapshot." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["eventId", "title", "createdAt"]
+    },
+    "UserGroupRef": {
+      "title": "UserGroupRef",
+      "description": "Per-user membership reference to a group.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string", "description": "Referenced group document ID." },
+        "groupName": { "type": "string", "description": "Group name snapshot." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["groupId", "groupName", "createdAt"]
+    },
+    "HangoutEvent": {
+      "title": "HangoutEvent",
+      "description": "Publicly discoverable local social event.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "description": "Creator Firebase Auth UID." },
+        "hostName": { "type": "string", "description": "Host display name." },
+        "title": { "type": "string", "description": "Event title." },
+        "description": { "type": "string", "description": "Event description." },
+        "category": { "type": "string", "description": "Event category tag." },
+        "timeBucket": { "type": "string", "enum": ["upcoming", "today", "tomorrow", "weekend"], "description": "Schedule bucket." },
+        "dateTimeLabel": { "type": "string", "description": "Formatted date and time label." },
+        "scheduledAtMillis": { "type": "integer", "description": "Optional epoch milliseconds for scheduled start time." },
+        "venueName": { "type": "string", "description": "Venue or neighborhood name." },
+        "mapX": { "type": "number", "description": "Normalized horizontal map coordinate (0.05-0.95)." },
+        "mapY": { "type": "number", "description": "Normalized vertical map coordinate (0.05-0.95)." },
+        "latitude": { "type": "number", "description": "Optional venue latitude." },
+        "longitude": { "type": "number", "description": "Optional venue longitude." },
+        "groupId": { "type": "string", "description": "Hosting group ID." },
+        "groupName": { "type": "string", "description": "Hosting group display name." },
+        "rating": { "type": "number", "description": "Group/host rating." },
+        "attendeeCount": { "type": "integer", "description": "Current attendee count." },
+        "coverKey": { "type": "string", "description": "Bundled cover art key." },
+        "coverUri": { "type": "string", "description": "Optional picked image URI." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Visibility scope." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["hostUid", "hostName", "title", "description", "category", "timeBucket", "dateTimeLabel", "venueName", "mapX", "mapY", "groupId", "groupName", "rating", "attendeeCount", "coverKey", "visibility", "createdAt", "updatedAt"]
+    },
+    "EventAttendee": {
+      "title": "EventAttendee",
+      "description": "Attendee entry under a public event.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Attendee UID." },
+        "displayName": { "type": "string", "description": "Attendee display name." },
+        "avatarInitials": { "type": "string", "description": "Two-letter initials." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Denormalized event visibility." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on RSVP." }
+      },
+      "required": ["userId", "displayName", "avatarInitials", "visibility", "createdAt"]
+    },
+    "HangoutGroup": {
+      "title": "HangoutGroup",
+      "description": "Interest-based local community group.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Group organizer UID (empty when vacated)." },
+        "ownerName": { "type": "string", "description": "Optional organizer display name." },
+        "name": { "type": "string", "description": "Group name." },
+        "description": { "type": "string", "description": "Group description." },
+        "category": { "type": "string", "description": "Primary group interest category." },
+        "city": { "type": "string", "description": "City name." },
+        "memberCount": { "type": "integer", "description": "Total members." },
+        "coverKey": { "type": "string", "description": "Bundled cover art key." },
+        "nextSessionLabel": { "type": "string", "description": "Optional formatted schedule label for the next group meetup." },
+        "nextSessionAtMillis": { "type": "integer", "description": "Optional epoch milliseconds for the next group meetup." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Visibility scope." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["ownerUid", "name", "description", "category", "city", "memberCount", "coverKey", "visibility", "createdAt", "updatedAt"]
+    },
+    "GroupMember": {
+      "title": "GroupMember",
+      "description": "Member entry under a public group.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Member UID." },
+        "displayName": { "type": "string", "description": "Member display name." },
+        "avatarInitials": { "type": "string", "description": "Two-letter initials." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Denormalized group visibility." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on join." }
+      },
+      "required": ["userId", "displayName", "avatarInitials", "visibility", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct or group conversation thread.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Conversation or group chat title." },
+        "groupChat": { "type": "boolean", "description": "True if multi-person group chat." },
+        "eventId": { "type": "string", "description": "Optional linked HangoutEvent ID for event group chats." },
+        "creatorUid": { "type": "string", "description": "Creator UID." },
+        "participantUids": { "type": "array", "description": "Bounded list of participant UIDs." },
+        "participantNames": { "type": "array", "description": "Display names for participants." },
+        "lastMessage": { "type": "string", "description": "Last message preview text." },
+        "lastSenderUid": { "type": "string", "description": "Sender UID of last message." },
+        "unreadByUids": { "type": "array", "description": "UIDs that have unread messages." },
+        "avatarKey": { "type": "string", "description": "Avatar or mosaic theme key." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last activity." }
+      },
+      "required": ["title", "groupChat", "creatorUid", "participantUids", "participantNames", "lastMessage", "lastSenderUid", "unreadByUids", "avatarKey", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message inside a conversation.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string", "description": "Parent conversation ID." },
+        "senderUid": { "type": "string", "description": "Sender UID." },
+        "senderName": { "type": "string", "description": "Sender display name." },
+        "text": { "type": "string", "description": "Message body." },
+        "participantUids": { "type": "array", "description": "Denormalized participant UIDs for flat rule evaluation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on send." }
+      },
+      "required": ["conversationId", "senderUid", "senderName", "text", "participantUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and selected passions."
+    },
+    "/users/{userId}/rsvps/{eventId}": {
+      "schema": { "$ref": "#/entities/UserEventRef" },
+      "description": "User's RSVP'd event references."
+    },
+    "/users/{userId}/bookmarks/{eventId}": {
+      "schema": { "$ref": "#/entities/UserEventRef" },
+      "description": "User's bookmarked event references."
+    },
+    "/users/{userId}/joinedGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/UserGroupRef" },
+      "description": "User's joined group references."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/HangoutEvent" },
+      "description": "Publicly discoverable local events."
+    },
+    "/events/{eventId}/attendees/{userId}": {
+      "schema": { "$ref": "#/entities/EventAttendee" },
+      "description": "Attendees registered for an event."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/HangoutGroup" },
+      "description": "Publicly discoverable interest groups."
+    },
+    "/groups/{groupId}/members/{userId}": {
+      "schema": { "$ref": "#/entities/GroupMember" },
+      "description": "Members who joined a group."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Direct and group messaging threads."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a conversation."
+    }
+  }
+}
