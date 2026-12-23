@@ -56,7 +56,7 @@ object PrivacyPolicyConfig {
     const val APP_NAME = "Hangout"
     const val EFFECTIVE_DATE = "December 22, 2026"
     const val CONTACT_EMAIL = "nabeeljuttm424@gmail.com"
-    const val GITHUB_PAGES_BASE_URL = ""
+    const val GITHUB_PAGES_BASE_URL = "https://nabeelmanzoor-tec.github.io/Hangout"
 
     private val normalizedBaseUrl: String
         get() = GITHUB_PAGES_BASE_URL.trim().trimEnd('/')
